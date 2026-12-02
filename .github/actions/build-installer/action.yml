@@ -536,6 +536,19 @@ runs:
         # 620 and 650, so the fallback silently flattens them into the
         # 600/700 buckets and nobody files a bug.
 
+    - name: Verify the WebView2 loader sits beside the WebView2 libraries
+      # Wine/Proton only, and silent there: Wine's .NET (Mono) does not
+      # probe runtimes\win-x64\native, so without this copy pywebview logs
+      # a DllNotFoundException for WebView2Loader.dll and the window stays
+      # blank. Windows' .NET finds either copy. See the binaries entry in
+      # uploader.spec.
+      shell: pwsh
+      run: |
+        $loader = "dist\Wingman\_internal\webview\lib\WebView2Loader.dll"
+        if (-not (Test-Path $loader -PathType Leaf)) {
+          throw "WebView2Loader.dll missing at $loader - Wingman would open a blank window under Wine/Proton"
+        }
+
     - name: Verify the bookmark engine was collected
       # Same trap as the web/ check above, applied to the two-part v1.1
       # engine: uploader.spec collects the .ahk script as a `datas` entry

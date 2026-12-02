@@ -250,6 +250,10 @@ def create(api, hidden: bool = False) -> "webview.Window":
         chrome.enable_taskbar_minimize(window)
 
     window.events.shown += _attach_chrome
+    # Under Wine/Proton only: WebView2 flags and an optional input trace.
+    from . import winecompat
+
+    winecompat.install(window)
     return window
 
 
