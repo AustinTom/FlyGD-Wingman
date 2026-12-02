@@ -51,6 +51,15 @@ flatpak run --command=protontricks-launch com.github.Matoking.protontricks \
     --appid 8500 "/path/to/FlyGD Wingman/Wingman.exe"
 ```
 
+Wingman's installer installs the WebView2 runtime itself (Microsoft's
+bootstrapper downloads it), and that works under Proton. Builds from this
+branch also ship a copy of `WebView2Loader.dll` beside the WebView2
+assemblies: Wine's .NET (Mono) does not look in `runtimes\win-x64\native`,
+and without that copy the window stays blank. On older installs, copy
+`_internal\webview\lib\runtimes\win-x64\native\WebView2Loader.dll` into
+`_internal\webview\lib\` by hand. Under Wine the interface can take around
+20 seconds to appear on first launch.
+
 Wingman connects to the helper on `127.0.0.1:47123`. The Steam Flatpak shares
 the host network, so a helper running on the host is reachable. The helper
 can start before or after Wingman: thumbnails registered while it was away are

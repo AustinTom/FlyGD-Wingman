@@ -2,12 +2,17 @@
 # One-folder build. Deliberately not one-file: one-file unpacks to temp on
 # every launch (slow with ffmpeg bundled) and trips antivirus heuristics
 # markedly more often.
+import importlib.util
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
 BIN = ROOT / "packaging" / "bin"
 ICON = ROOT / "wingman" / "assets" / "app.ico"
 WEB = ROOT / "wingman" / "web"
+# pywebview's bundled WebView2 assemblies, found without importing webview.
+WEBVIEW_LIB = (
+    Path(importlib.util.find_spec("webview").submodule_search_locations[0]) / "lib"
+)
 
 a = Analysis(
     [str(ROOT / "run.py")],
@@ -24,6 +29,18 @@ a = Analysis(
         # settings .dat files. paths.codec_exe() looks here, bundled-only
         # like AutoHotkey above and for the same reason.
         (str(BIN / "wingman-settings-codec.exe"), "bin"),
+        # A second copy of the x64 WebView2 loader, beside
+        # Microsoft.Web.WebView2.Core.dll. Windows' .NET Framework finds the
+        # copy pywebview ships under runtimes\win-x64\native; Wine's .NET
+        # (Mono) does not probe there, so under Wine/Proton pywebview raises
+        # DllNotFoundException for WebView2Loader.dll and the window stays
+        # blank. Beside the assembly is the standard .NET Framework layout,
+        # so this copy changes nothing on Windows. Verified under Proton
+        # Experimental (Wine 11) with WebView2 runtime 158.
+        (
+            str(WEBVIEW_LIB / "runtimes" / "win-x64" / "native" / "WebView2Loader.dll"),
+            "webview/lib",
+        ),
     ],
     datas=[
         # The page is data, not code: modulegraph only follows Python
