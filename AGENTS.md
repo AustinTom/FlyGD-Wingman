@@ -177,6 +177,11 @@ reached through injected seams or lazy `windll` binding):
   consumes neither companion demand nor alert capacity.
   **Wingman must never move or resize a real EVE client window** — EVE reads a
   resize as a resolution change and rewrites its own config.
+  Under Wine/Proton, `win32.bind()` swaps `dwmapi` for `winedwm.WineDwm`,
+  which answers the three thumbnail calls through the native X11 helper in
+  `linux/x11mirror/` (XComposite + XRender; see its README) and forwards every
+  other `dwmapi` call to Wine. Call sites are unchanged; on Windows `wrap()`
+  returns the real library.
 - `telemetry/` — the one serialized coordinator (`coordinator.py`) over a
   source-aware gamelog stream (`gamelogs.py`, polling, not FS events) and
   shared client discovery (`clients.py`); `parsing.py` and `metrics.py` are

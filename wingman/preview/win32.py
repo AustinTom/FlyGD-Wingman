@@ -611,4 +611,9 @@ def bind() -> Libs:
         fn.restype = restype
         fn.argtypes = argtypes
 
-    return Libs(user32, gdi32, dwmapi, kernel32)
+    # Under Wine/Proton the thumbnail functions are answered by the native
+    # X11 helper instead of Wine's stub (winedwm.py); on Windows this
+    # returns dwmapi unchanged.
+    from . import winedwm
+
+    return Libs(user32, gdi32, winedwm.wrap(dwmapi), kernel32)
