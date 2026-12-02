@@ -295,6 +295,69 @@ def _win32():
     return user32, set_ptr, WNDPROC, MONITORINFO, MINMAXINFO, wintypes
 
 
+WM_NCMOUSELEAVE = 0x02A2
+TME_LEAVE, TME_NONCLIENT = 0x00000002, 0x00000010
+IDC_ARROW = 32512
+
+
+class WineCursorReset:
+    """Under Wine only: put the arrow back when the pointer leaves the border.
+
+    The page is drawn by WebView2's own process, and under Wine its cursor
+    changes never reach Wingman's window: whatever cursor the resize border
+    last set (a resize arrow) stays up over the whole page. On Windows the
+    page sets its own cursor the moment the pointer arrives, so this is
+    never built there. The border asks for a non-client leave notification
+    whenever it hit-tests as a resize edge, and the leave restores the arrow.
+    """
+
+    def __init__(self):
+        import ctypes
+        from ctypes import wintypes
+
+        class TRACKMOUSEEVENT(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", wintypes.DWORD),
+                ("dwFlags", wintypes.DWORD),
+                ("hwndTrack", wintypes.HWND),
+                ("dwHoverTime", wintypes.DWORD),
+            ]
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.TrackMouseEvent.argtypes = [ctypes.POINTER(TRACKMOUSEEVENT)]
+        user32.TrackMouseEvent.restype = wintypes.BOOL
+        user32.LoadCursorW.argtypes = [wintypes.HINSTANCE, ctypes.c_void_p]
+        user32.LoadCursorW.restype = wintypes.HANDLE
+        user32.SetCursor.argtypes = [wintypes.HANDLE]
+        user32.SetCursor.restype = wintypes.HANDLE
+        self._ctypes, self._struct, self._user32 = ctypes, TRACKMOUSEEVENT, user32
+        self._arrow = user32.LoadCursorW(None, IDC_ARROW)
+        self.armed = False
+
+    def arm(self, hwnd) -> None:
+        if self.armed:
+            return
+        tme = self._struct(
+            self._ctypes.sizeof(self._struct), TME_LEAVE | TME_NONCLIENT, hwnd, 0
+        )
+        self.armed = bool(self._user32.TrackMouseEvent(self._ctypes.byref(tme)))
+
+    def reset(self) -> None:
+        self.armed = False
+        self._user32.SetCursor(self._arrow)
+
+
+def _wine_cursor_reset():
+    """A WineCursorReset under Wine, else None (and never an exception)."""
+    try:
+        from wingman.preview import winedwm
+
+        return WineCursorReset() if winedwm.running_under_wine() else None
+    except Exception:
+        logger.debug("Wine cursor reset unavailable", exc_info=True)
+        return None
+
+
 def _scale_for(user32, hwnd):
     """Window DPI scale, matching the app's system-DPI-aware model.
 
@@ -538,6 +601,7 @@ def _attach_resize(
 
     insets = _logical_insets(native, scale, fallback=requested)
     physical_insets = _physical_insets(native, fallback=requested_physical)
+    wine_cursor = _wine_cursor_reset()
     chained = []
 
     def _clamp(lparam):
@@ -619,8 +683,12 @@ def _attach_resize(
             if msg == WM_NCHITTEST:
                 code = _hit(lparam)
                 if code is not None:
+                    if wine_cursor is not None:
+                        wine_cursor.arm(handle)
                     return code
                 # Fall through: the client area must keep behaving normally.
+            elif msg == WM_NCMOUSELEAVE and wine_cursor is not None:
+                wine_cursor.reset()
             elif msg == WM_GETMINMAXINFO:
                 # Chain FIRST so WinForms fills ptMinTrackSize in from
                 # MinimumSize, THEN override only the max fields. The other

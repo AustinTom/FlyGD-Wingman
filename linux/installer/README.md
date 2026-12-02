@@ -61,3 +61,23 @@ Options in Steam. The WebView2 runtime is left in the prefix.
 - **Wingman does not start:** see `wingman.log` beside `uninstall.sh`.
 - **Start EVE without Wingman:** put `WINGMAN_DISABLE=1` in front of the
   launch option.
+
+## Known differences from Windows
+
+- Wingman's window runs WebView2 without GPU acceleration under Wine
+  (`--disable-gpu`), because its GPU process crash-loops there and the page
+  stayed blank until it gave up. The page does not need the GPU.
+- Over the page the cursor is always the arrow: WebView2's own process cannot
+  change the cursor on Wingman's window under Wine, so Wingman resets it when
+  the pointer leaves the resize edge (otherwise the resize arrow stuck).
+- PaperWM's focus border does not follow a click on Wingman, although the
+  window does take focus.
+- Resize a preview with a right-drag or from its bottom-right corner, as on
+  Windows; previews never show a resize cursor.
+
+## Diagnosing the window
+
+`WINGMAN_UI_TRACE=1` in Wingman's environment writes every click, key and
+focus event its page receives to Wingman's log as `WMTRACE` lines.
+`WINGMAN_WEBVIEW2_ARGS` appends extra Chromium flags. Both work only under
+Wine.
