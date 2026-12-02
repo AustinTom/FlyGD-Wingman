@@ -42,14 +42,13 @@ systemctl --user enable --now wingman-x11mirror.service
 
 ## Running Wingman next to EVE
 
-Wingman has to run in **the same Proton prefix and Proton version as EVE**
-(Steam app 8500). Otherwise it cannot see the EVE windows, and switching and
-previews do nothing. With Flatpak Steam and Flatpak protontricks:
-
-```bash
-flatpak run --command=protontricks-launch com.github.Matoking.protontricks \
-    --appid 8500 "/path/to/FlyGD Wingman/Wingman.exe"
-```
+Wingman has to run in **EVE's own Proton session**: the same prefix (Steam
+app 8500), the same Proton, and the same Wine server. Otherwise it cannot see
+the EVE windows, and switching and previews do nothing. A separately started
+Proton or protontricks run is a different Wine server on the same prefix,
+which is also how prefixes get corrupted. The Linux installer
+(`linux/installer/`) handles this with a Steam launch-option wrapper that
+starts Wingman inside EVE's session; see its README.
 
 Wingman's installer installs the WebView2 runtime itself (Microsoft's
 bootstrapper downloads it), and that works under Proton. Builds from this

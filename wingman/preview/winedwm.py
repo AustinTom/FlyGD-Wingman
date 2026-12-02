@@ -32,12 +32,12 @@ Imports cleanly on Linux: nothing Windows-specific is touched until
 `wrap()` decides it is running under Wine.
 """
 
+import contextlib
 import ctypes
 import logging
 import os
 import socket
 import threading
-import time
 from ctypes import wintypes
 
 logger = logging.getLogger(__name__)
@@ -204,24 +204,22 @@ class HelperLink:
 
     def close(self) -> None:
         if self._sock is not None:
-            try:
+            with contextlib.suppress(OSError):
                 self._sock.close()
-            except OSError:
-                pass
             self._sock = None
 
 
 class _Thumb:
     __slots__ = (
+        "client_only",
+        "dest",
         "dest_hwnd",
-        "src_hwnd",
         "dest_xid",
+        "opacity",
+        "source",
+        "src_hwnd",
         "src_xid",
         "visible",
-        "opacity",
-        "dest",
-        "source",
-        "client_only",
     )
 
     def __init__(self, dest_hwnd, src_hwnd):
@@ -301,11 +299,11 @@ class WineDwm:
                 thumb.visible = bool(props.fVisible)
             if flags & TNP_SOURCECLIENTAREAONLY:
                 thumb.client_only = bool(props.fSourceClientAreaOnly)
-            if not (thumb.dest_xid and thumb.src_xid):
-                # Wine creates the X window when the HWND is first shown;
-                # a registration made before that resolves here instead.
-                if self._resolve(thumb):
-                    self._send_reg(handle, thumb)
+            # Wine creates the X window when the HWND is first shown; a
+            # registration made before that resolves here instead.
+            missing = not (thumb.dest_xid and thumb.src_xid)
+            if missing and self._resolve(thumb):
+                self._send_reg(handle, thumb)
             self._send_upd(handle, thumb)
         return S_OK
 

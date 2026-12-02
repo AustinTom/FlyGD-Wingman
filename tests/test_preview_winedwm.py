@@ -263,7 +263,7 @@ def test_a_window_without_an_x11_id_yet_registers_on_first_update():
 
 
 def test_registration_succeeds_while_the_helper_is_down():
-    dwm, link = make(link=RecordingLink(up=False))
+    dwm, _ = make(link=RecordingLink(up=False))
     hr, handle = register(dwm)
     assert hr == winedwm.S_OK and handle.value
 
